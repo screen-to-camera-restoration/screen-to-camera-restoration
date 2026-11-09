@@ -218,3 +218,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Ignore specific files in the data folder
+data/**                    
+!data/ground_truth_text/*.txt   
+.venv/                    
+__pycache__/
+*.pth                      

@@ -1,0 +1,1 @@
+# Implement 2 moire mitigation methods

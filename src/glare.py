@@ -1,0 +1,1 @@
+# Implement 2 glare mitigation methods
