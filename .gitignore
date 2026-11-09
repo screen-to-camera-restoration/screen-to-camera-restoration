@@ -220,8 +220,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Ignore specific files in the data folder
-data/**                    
-!data/ground_truth_text/*.txt   
-.venv/                    
-__pycache__/
-*.pth                      
+data/**
+!data/**/
+!data/**/.gitkeep
+!data/ground_truth_text/*.txt                    
