@@ -223,4 +223,6 @@ __marimo__/
 data/**
 !data/**/
 !data/**/.gitkeep
-!data/ground_truth_text/*.txt                    
+!data/display_images/*.png
+!data/ground_truth_text/*.txt 
+!data/strings.csv                   
