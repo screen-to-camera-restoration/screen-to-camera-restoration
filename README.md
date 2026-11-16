@@ -1,8 +1,25 @@
-# screen-to-camera-restoration
-Mitigating optical artifacts for text recognition.
+# Screen-to-camera-restoration
+> Objective:
 
-data/degraded_images = empty folder we put our downloaded google drive images in locally
+The objective of this project is to remove moiré patterns, glare, and perspective skew artifacts from images of digital screens to improve OCR text readability. 
 
-data/ground_truth_text = .txt files we put our generated ground truth text
+## Running the Experiment
 
-pipeline.py = Where we run individual artifact removal algorithms or combined
+### 1. Generate X Number of Screenshots of Random Strings:
+```bash
+python3 generate_screenshot.py --count X
+```
+
+## File Structure
+
+| Path | Use |
+|---|---|
+| `data/degraded_images/` | Photos of screens with artifacts (Downloaded locally from google drive) |
+| `data/display_images/` | Screenshots of generated text on a background  |
+| `data/ground_truth_text/` | The .txt files with data about the strings in each screenshot |
+| `src/perspective.py` | Corrects perspective skew |
+| `src/moire.py` | Removes moiré patterns |
+| `src/glare.py` | Reduces glare |
+| `src/ocr.py` | Reads text and scores accuracy |
+| `generate_screenshot.py` | Creates screenshot of random strings |
+| `pipeline.py` | Runs the full pipeline |
