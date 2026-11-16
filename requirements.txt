@@ -1,0 +1,10 @@
+# Tesseract OCR must be installed as well:
+#   WSL/Ubuntu: sudo apt install tesseract-ocr
+#   Mac:        brew install tesseract
+#   Windows:    https://github.com/UB-Mannheim/tesseract/wiki
+
+opencv-python
+numpy
+pillow
+pytesseract
+jiwer
