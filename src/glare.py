@@ -13,23 +13,24 @@ def homomorphic_filtering(image_grayscale, gamma_low=0.5, gamma_high=1.5, cutoff
 
     # Pad with mirrored edges for the FFT
     pad = max(rows, cols) // 4
-    log_img = cv2.copyMakeBorder(log_img, pad, pad, pad, pad, cv2.BORDER_REFLECT)
-    prows, pcols = log_img.shape
+    log_image = cv2.copyMakeBorder(log_image, pad, pad, pad, pad, cv2.BORDER_REFLECT)
+    prows, pcols = log_image.shape
 
     # Apply the FFT
-    spectrum = np.fft.fftshift(np.fft.fft2(log_img))
+    spectrum = np.fft.fftshift(np.fft.fft2(log_image))
 
-    # High-emphasis filter: gamma_low at the center (low freq), gamma_high far out
+    # Apply the filter
     v, u = np.mgrid[0:prows, 0:pcols]
     dist_sq = (v - prows / 2) ** 2 + (u - pcols / 2) ** 2
     H = (gamma_high - gamma_low) * (1 - np.exp(-sharpness * dist_sq / cutoff ** 2)) + gamma_low
 
-    # Inverse FFT back to the (log) image, then remove the padding
+    # Inverse FFT back to the (log) image and remove the padding
     filtered = np.real(np.fft.ifft2(np.fft.ifftshift(spectrum * H)))
     filtered = filtered[pad:pad + rows, pad:pad + cols]
 
-    # Undo the log
+    # Undo the log and normalize
     result = np.expm1(filtered)
+    result = cv2.normalize(result, None, 0, 255, cv2.NORM_MINMAX)
     return result.astype(np.uint8)
 
 def remove_glare(image, method="homomorphic"):

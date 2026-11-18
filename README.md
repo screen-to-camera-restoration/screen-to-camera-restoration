@@ -22,7 +22,10 @@ python3 pipeline.py --artifact X (moire, glare, or perpective)
 | `data/degraded_images/` | Photos of screens with artifacts (Downloaded locally from google drive) |
 | `data/display_images/` | Screenshots of generated text on a background  |
 | `data/ground_truth_text/` | The .txt files with data about the strings in each screenshot |
-| `src/perspective.py` | Corrects perspective skew |
+| `fonts/` | Fonts used in display images  |
+| `results/moire/` | Corrected moire photos |
+| `results/glare` | Corrected glare photos |
+| `results/perspective` | Corrected perspective photos |
 | `src/moire.py` | Removes moiré patterns |
 | `src/glare.py` | Reduces glare |
 | `src/ocr.py` | Reads text and scores accuracy |
