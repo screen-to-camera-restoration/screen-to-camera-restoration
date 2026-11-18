@@ -3,9 +3,6 @@ import argparse
 import cv2
 from pathlib import Path
 
-from src.glare import remove_glare
-from src.moire import remove_moire
-from src.perspective import correct_perspective
 from src.ocr import read_text, accuracy_rate
 
 # Find photo and text directory path
@@ -18,7 +15,12 @@ if __name__ == "__main__":
 
     # Include argparser so we can choose which method to run from terminal
     parser = argparse.ArgumentParser()
-    parser.add_argument("--artifact", type=str, help="moire, glare, or perspective")
+    parser.add_argument(
+        "--artifact",
+        required=True,
+        choices=["moire", "glare", "perspective"],
+        help="artifact-removal method to evaluate",
+    )
     args = parser.parse_args()
 
     # Holds the accuracies per photo of unprocessed/post-processed images
@@ -34,10 +36,13 @@ if __name__ == "__main__":
 
         # Choose the method
         if args.artifact == "moire":
+            from src.moire import remove_moire
             output_image = remove_moire(image)
         elif args.artifact == "glare":
+            from src.glare import remove_glare
             output_image = remove_glare(image) # Defaults to homomorphic
         elif args.artifact == "perspective":
+            from src.perspective import correct_perspective
             output_image = correct_perspective(image)
         else:
             raise ValueError("Artifact not available") # Print this message if the artifact isnt on the list and raise error
@@ -45,6 +50,12 @@ if __name__ == "__main__":
         # Calculate our accuracy per photo
         raw_scores.append(accuracy_rate(ground_truth_text, read_text(image)))
         corrected_scores.append(accuracy_rate(ground_truth_text, read_text(output_image)))
+
+    if not raw_scores:
+        raise FileNotFoundError(
+            f"No .jpg files found in {PHOTO_DIR / args.artifact}. "
+            "Add the degraded images before running the experiment."
+        )
 
     # Calculate the average accuracies on the raw/corrected photos and output to third decimal
     number_photos = len(raw_scores)
