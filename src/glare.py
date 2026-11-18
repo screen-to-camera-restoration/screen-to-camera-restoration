@@ -1,1 +1,64 @@
 # Implement 2 glare mitigation methods
+import cv2
+import numpy as np
+
+def homomorphic_filtering(image_grayscale, gamma_low=0.5, gamma_high=1.5, cutoff=30, sharpness=1.0):
+    """
+    Apply homomorphic filtering to the degraded input image
+    """
+    rows, cols = image_grayscale.shape
+
+    # Convert image to logscale
+    log_image = np.log1p(image_grayscale.astype(np.float32)) # Convert it to a float since log/FFT create decimals, makes sure precision is correct
+
+    # Pad with mirrored edges for the FFT
+    pad = max(rows, cols) // 4
+    log_img = cv2.copyMakeBorder(log_img, pad, pad, pad, pad, cv2.BORDER_REFLECT)
+    prows, pcols = log_img.shape
+
+    # Apply the FFT
+    spectrum = np.fft.fftshift(np.fft.fft2(log_img))
+
+    # High-emphasis filter: gamma_low at the center (low freq), gamma_high far out
+    v, u = np.mgrid[0:prows, 0:pcols]
+    dist_sq = (v - prows / 2) ** 2 + (u - pcols / 2) ** 2
+    H = (gamma_high - gamma_low) * (1 - np.exp(-sharpness * dist_sq / cutoff ** 2)) + gamma_low
+
+    # Inverse FFT back to the (log) image, then remove the padding
+    filtered = np.real(np.fft.ifft2(np.fft.ifftshift(spectrum * H)))
+    filtered = filtered[pad:pad + rows, pad:pad + cols]
+
+    # Undo the log
+    result = np.expm1(filtered)
+    return result.astype(np.uint8)
+
+def remove_glare(image, method="homomorphic"):
+    """
+    Used as the main function called by main to choose between methods of removing glare
+
+    image: Image that glare will be removed from
+    method: "homomorphic" (Method 1) or "unet" (Method 2)
+    """
+
+    # Homomorphic Filter Parameters:
+    GAMMA_LOW = 0.5
+    GAMMA_HIGH = 1.5
+    CUTOFF = 30
+    SHARPNESS = 1.0 
+
+    # Convert the image to grayscale, color channels not needed for glare removal and reduces any potential issues
+    if image.ndim == 3:
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)  
+
+    # Choose from list of methods
+    if method == "homomorphic":
+        return homomorphic_filtering(image, GAMMA_LOW, GAMMA_HIGH, CUTOFF, SHARPNESS)
+
+    elif method == "unet":
+        raise ValueError(f"UNet Not Yet Implemented")
+
+    else:
+        raise ValueError(f"Invalid Method")
+
+
+
