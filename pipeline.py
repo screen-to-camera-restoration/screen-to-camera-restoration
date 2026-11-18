@@ -36,7 +36,7 @@ if __name__ == "__main__":
         if args.artifact == "moire":
             output_image = remove_moire(image)
         elif args.artifact == "glare":
-            output_image = remove_glare(image)
+            output_image = remove_glare(image) # Defaults to homomorphic
         elif args.artifact == "perspective":
             output_image = correct_perspective(image)
         else:
