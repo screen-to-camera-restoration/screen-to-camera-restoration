@@ -6,10 +6,11 @@ from src.ocr import character_set
 from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
 
-# Get the local pathes where the project is saved
+# Get the local pathes where the project and other relevant files are saved
 ROOT = Path(__file__).resolve().parent
 TEXT_DIR = ROOT / "data" / "ground_truth_text"
 IMAGE_DIR = ROOT / "data" / "display_images"
+FONT_DIR = ROOT / "fonts"
 
 SCREEN_WIDTH, SCREEN_HEIGHT = 1920, 1200 # My monitor resolution, I should be the one to generate the text strings so the images are consistent across the screen
 MARGIN = 80     # The margin to make sure text isnt touching the edge of the screen, can be adjusted
@@ -17,9 +18,9 @@ FONT_SIZES = [12, 24, 36, 48, 72, 96]
 
 # Use Liberation fonts which are similar to standard ones due to licensing purposes
 FONTS = [
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",  # Arial similar
-    "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",  # TNR similar
-    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",  # Courier similar
+    str(FONT_DIR / "LiberationSans-Regular.ttf"), # Arial Similar
+    str(FONT_DIR / "LiberationSerif-Regular.ttf"), # TNR Similar
+    str(FONT_DIR / "LiberationMono-Regular.ttf"), # Courier Similar
 ]
 
 def generate_text(rng, length):
@@ -88,8 +89,6 @@ def generate_screenshot(rng, sample_number, min_string_length, max_string_length
         "font_size": font_size,
         "x": x,
         "y": y,
-        "width": text_width,
-        "height": text_height,
     }
 
 def delete_old_outputs():
