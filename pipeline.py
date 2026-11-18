@@ -9,6 +9,7 @@ from src.ocr import read_text, accuracy_rate
 ROOT = Path(__file__).resolve().parent
 PHOTO_DIR = ROOT / "data" / "degraded_images"
 TEXT_DIR = ROOT / "data" / "ground_truth_text"
+RESULTS_DIR = ROOT / "results"
 
 # Runs when this script is called directly
 if __name__ == "__main__":
@@ -22,6 +23,10 @@ if __name__ == "__main__":
         help="artifact-removal method to evaluate",
     )
     args = parser.parse_args()
+
+    # Create the output folder
+    output_dir = RESULTS_DIR / args.artifact
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     # Holds the accuracies per photo of unprocessed/post-processed images
     raw_scores = []
@@ -46,6 +51,9 @@ if __name__ == "__main__":
             output_image = correct_perspective(image)
         else:
             raise ValueError("Artifact not available") # Print this message if the artifact isnt on the list and raise error
+
+        # Save the post-processed image
+        cv2.imwrite(str(output_dir / f"{photo_path.stem}.png"), output_image)  
 
         # Calculate our accuracy per photo
         raw_scores.append(accuracy_rate(ground_truth_text, read_text(image)))
