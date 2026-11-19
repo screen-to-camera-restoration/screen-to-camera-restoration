@@ -7,7 +7,7 @@ from src.ocr import read_text, accuracy_rate
 
 # Find photo and text directory path
 ROOT = Path(__file__).resolve().parent
-PHOTO_DIR = ROOT / "data" / "degraded_images"
+PHOTO_DIR = ROOT / "data" / "degraded_images_small"
 TEXT_DIR = ROOT / "data" / "ground_truth_text"
 RESULTS_DIR = ROOT / "results"
 
@@ -58,6 +58,14 @@ if __name__ == "__main__":
         # Calculate our accuracy per photo
         raw_scores.append(accuracy_rate(ground_truth_text, read_text(image)))
         corrected_scores.append(accuracy_rate(ground_truth_text, read_text(output_image)))
+
+        print(f"Image ID: {image_id}")
+        print(f"   Grouth Truth:           {ground_truth_text}")
+        print(f"   Unprocessed Img:        {read_text(image)}")
+        print(f"   Postprocessed Img:      {read_text(output_image)}")
+        print(f"   Unprocessed Acc.:       {accuracy_rate(ground_truth_text, read_text(image)):.2f}")
+        print(f"   Postprocessed Acc.:     {accuracy_rate(ground_truth_text, read_text(output_image)):.2f}")
+
 
     if not raw_scores:
         raise FileNotFoundError(

@@ -12,7 +12,7 @@ python3 generate_screenshot.py --count X
 
 ### 2. Run Artifact Removal and Output Accuracy:
 ```bash
-python3 pipeline.py --artifact X (moire, glare, or perpective)
+python3 pipeline.py --artifact X (moire, glare, or perspective)
 ```
 
 ## File Structure
