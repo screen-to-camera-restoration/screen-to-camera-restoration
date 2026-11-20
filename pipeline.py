@@ -3,6 +3,7 @@ import argparse
 import cv2
 from pathlib import Path
 
+from downscale import downscale_folders
 from src.ocr import read_text, accuracy_rate
 
 # Find photo and text directory path
@@ -27,6 +28,9 @@ if __name__ == "__main__":
     # Create the output folder
     output_dir = RESULTS_DIR / args.artifact
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Compress the images in degraded_images to degraded_images_small
+    downscale_folders()
 
     # Holds the accuracies per photo of unprocessed/post-processed images
     raw_scores = []
