@@ -42,9 +42,9 @@ def remove_glare(image, method="homomorphic"):
     """
 
     # Homomorphic Filter Parameters:
-    GAMMA_LOW = 0.5
-    GAMMA_HIGH = 1.5
-    CUTOFF = 30
+    GAMMA_LOW = 0.3
+    GAMMA_HIGH = 2.0
+    CUTOFF = 10
     SHARPNESS = 1.0 
 
     # Convert the image to grayscale, color channels not needed for glare removal and reduces any potential issues
