@@ -15,6 +15,12 @@ python3 generate_screenshot.py --count X
 python3 pipeline.py --artifact X (moire, glare, or perspective)
 ```
 
+Optionally choose which implementation to run with `--method`. Results are saved to `results/<artifact>/<method>/` so methods can be compared:
+```bash
+python3 pipeline.py --artifact perspective --method contour   # Method 1: edge + contour detection (default)
+python3 pipeline.py --artifact perspective --method hough     # Method 2: Hough line transform
+```
+
 ## File Structure
 
 | Path | Use |
