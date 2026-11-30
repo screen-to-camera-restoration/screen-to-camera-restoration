@@ -14,16 +14,17 @@ import numpy as np
 
 
 def _order_corners(points: np.ndarray) -> np.ndarray:
-    """Return points ordered top-left, top-right, bottom-right, bottom-left."""
+    """Return points ordered top-left, top-right, bottom-right, bottom-left.
+
+    Points are sorted clockwise around their centre, then rotated so the one
+    nearest the photo's top-left comes first. Unlike picking each corner by
+    x+y / y-x, this can never return the same point twice on rotated quads.
+    """
     points = np.asarray(points, dtype=np.float32).reshape(4, 2)
-    ordered = np.empty((4, 2), dtype=np.float32)
-    sums = points.sum(axis=1)
-    differences = np.diff(points, axis=1).ravel()
-    ordered[0] = points[np.argmin(sums)]
-    ordered[2] = points[np.argmax(sums)]
-    ordered[1] = points[np.argmin(differences)]
-    ordered[3] = points[np.argmax(differences)]
-    return ordered
+    centre = points.mean(axis=0)
+    angles = np.arctan2(points[:, 1] - centre[1], points[:, 0] - centre[0])
+    clockwise = points[np.argsort(angles)]  # Image y points down, so increasing angle is clockwise
+    return np.roll(clockwise, -int(np.argmin(clockwise.sum(axis=1))), axis=0)
 
 
 def _edge_map(image: np.ndarray) -> np.ndarray:
@@ -57,30 +58,40 @@ def _find_contour_corners(edges: np.ndarray) -> Optional[np.ndarray]:
 # Because each border only needs enough edge pixels *somewhere* along it to win
 # votes, this tolerates borders that are broken by glare, blur, or occlusion.
 
-_ANGLE_TOLERANCE = np.deg2rad(30)  # How far a border may tilt under perspective
 _LINES_PER_FAMILY = 10             # Strongest distinct lines kept per orientation
 _MIN_SIDE_SUPPORT = 0.5            # Fraction of each side that must lie on edges
+_MIN_SIDE_CONTRAST = 15            # Grey levels the screen must be brighter than just outside it
+_MIN_BRIGHT_INSIDE = 0.7           # Fraction of each side that must show that contrast
+_MIN_IN_FRAME = 0.5                # Fraction of each side that must be inside the photo
+_MIN_BRIGHT_AREA = 0.85            # Fraction of the quad's interior that must be bright screen
 
 
-def _line_intercept(rho: float, theta: float, horizontal: bool, shape) -> float:
-    """Where a line crosses the image's centre column (horizontal lines) or centre row (vertical lines)."""
-    height, width = shape
-    if horizontal:
-        return (rho - (width / 2) * np.cos(theta)) / np.sin(theta)
-    return (rho - (height / 2) * np.sin(theta)) / np.cos(theta)
+def _orientation_gap(theta_a: float, theta_b: float) -> float:
+    """Angle between two lines' directions, in [0, pi/2] (lines have no direction sign)."""
+    gap = abs(theta_a - theta_b) % np.pi
+    return min(gap, np.pi - gap)
 
 
-def _distinct_lines(lines: np.ndarray, horizontal: bool, shape) -> list:
-    """Collapse near-duplicate Hough lines; input is ordered strongest first."""
-    min_gap = 0.02 * (shape[0] if horizontal else shape[1])
+def _line_family(lines: np.ndarray, reference_theta: float, shape) -> list:
+    """Strongest distinct lines roughly parallel to the reference, ordered across the image.
+
+    Each line is rewritten so its normal points the same way as the reference's,
+    which makes its signed offset from the image centre comparable across lines
+    (e.g. top border negative, bottom border positive).
+    """
+    centre_x, centre_y = shape[1] / 2, shape[0] / 2
+    min_gap = 0.02 * min(shape)
     kept = []
     for rho, theta in lines:
-        intercept = _line_intercept(rho, theta, horizontal, shape)
-        if all(abs(intercept - other[2]) > min_gap for other in kept):
-            kept.append((rho, theta, intercept))
+        if abs(theta - reference_theta) > np.pi / 2:  # Same line, opposite normal
+            rho, theta = -rho, theta - np.pi if theta > reference_theta else theta + np.pi
+        offset = rho - (centre_x * np.cos(theta) + centre_y * np.sin(theta))
+        if all(abs(offset - other[2]) > min_gap or _orientation_gap(theta, other[1]) > np.deg2rad(5)
+               for other in kept):
+            kept.append((rho, theta, offset))
         if len(kept) == _LINES_PER_FAMILY:
             break
-    return sorted(kept, key=lambda line: line[2])  # top→bottom or left→right
+    return sorted(kept, key=lambda line: line[2])
 
 
 def _intersect(line_a, line_b) -> Optional[np.ndarray]:
@@ -92,19 +103,60 @@ def _intersect(line_a, line_b) -> Optional[np.ndarray]:
     return np.linalg.solve(a, np.array([line_a[0], line_b[0]]))
 
 
-def _side_support(edges: np.ndarray, start: np.ndarray, end: np.ndarray) -> float:
-    """Fraction of points sampled along a segment that land on an edge pixel."""
+def _sample_side(start: np.ndarray, end: np.ndarray, shape, offset: np.ndarray = None):
+    """Integer pixel coordinates along a segment (optionally shifted), keeping those inside the photo."""
     count = max(2, int(np.linalg.norm(end - start)))
-    xs = np.linspace(start[0], end[0], count).round().astype(int)
-    ys = np.linspace(start[1], end[1], count).round().astype(int)
-    inside = (xs >= 0) & (xs < edges.shape[1]) & (ys >= 0) & (ys < edges.shape[0])
-    if not inside.any():
-        return 0.0
-    return float(np.count_nonzero(edges[ys[inside], xs[inside]])) / count
+    points = np.linspace(start, end, count)
+    if offset is not None:
+        points = points + offset
+    xs, ys = points[:, 0].round().astype(int), points[:, 1].round().astype(int)
+    inside = (xs >= 0) & (xs < shape[1]) & (ys >= 0) & (ys < shape[0])
+    return xs[inside], ys[inside], count
 
 
-def _find_hough_corners(edges: np.ndarray) -> Optional[np.ndarray]:
-    """Find the screen as the best-supported quadrilateral formed by Hough lines."""
+def _side_support(edges: np.ndarray, start: np.ndarray, end: np.ndarray) -> Optional[float]:
+    """Fraction of a side's in-frame points that land on an edge pixel.
+
+    Only the visible part of a side is judged, so a screen whose corner is cut
+    off by the photo frame can still be found. Returns ``None`` if too little of
+    the side is visible to judge.
+    """
+    xs, ys, count = _sample_side(start, end, edges.shape)
+    if len(xs) < _MIN_IN_FRAME * count:
+        return None
+    return float(np.count_nonzero(edges[ys, xs])) / len(xs)
+
+
+def _side_bright_inside(gray: np.ndarray, start: np.ndarray, end: np.ndarray, centroid: np.ndarray) -> Optional[float]:
+    """Fraction of a side where the pixel just inside is clearly brighter than the pixel just outside.
+
+    A lit display is brighter than its bezel along its whole border, while the
+    bezel's own outline, a window frame behind the monitor, or a line that runs
+    past the screen's corner onto the bezel is not. Returns ``None`` if too
+    little of the side is in the photo to judge.
+    """
+    direction = (end - start) / max(np.linalg.norm(end - start), 1e-6)
+    inward = np.array([-direction[1], direction[0]])
+    if np.dot(inward, centroid - (start + end) / 2) < 0:
+        inward = -inward
+    step = inward * max(3.0, 0.015 * min(gray.shape))
+
+    # Skip the ends of the side, where the strips would run into neighbouring sides
+    start, end = start + 0.1 * (end - start), end - 0.1 * (end - start)
+    count = max(2, int(np.linalg.norm(end - start)))
+    points = np.linspace(start, end, count)
+    inner = (points + step).round().astype(int)
+    outer = (points - step).round().astype(int)
+    visible = np.all((inner >= 0) & (inner < gray.shape[::-1]) & (outer >= 0) & (outer < gray.shape[::-1]), axis=1)
+    if visible.sum() < _MIN_IN_FRAME * count:
+        return None
+    inner, outer = inner[visible], outer[visible]
+    difference = gray[inner[:, 1], inner[:, 0]].astype(int) - gray[outer[:, 1], outer[:, 0]].astype(int)
+    return float(np.mean(difference >= _MIN_SIDE_CONTRAST))
+
+
+def _find_hough_corners(edges: np.ndarray, gray: np.ndarray) -> Optional[np.ndarray]:
+    """Find the screen as the best-supported bright quadrilateral formed by Hough lines."""
     shape = edges.shape[:2]
     height, width = shape
     image_area = height * width
@@ -114,29 +166,33 @@ def _find_hough_corners(edges: np.ndarray) -> Optional[np.ndarray]:
         return None
     lines = lines[:, 0, :]  # OpenCV returns them ordered by votes, strongest first
 
-    # Split lines into near-horizontal (theta ≈ 90°) and near-vertical (theta ≈ 0° or 180°)
-    theta = lines[:, 1]
-    is_horizontal = np.abs(theta - np.pi / 2) < _ANGLE_TOLERANCE
-    is_vertical = (theta < _ANGLE_TOLERANCE) | (theta > np.pi - _ANGLE_TOLERANCE)
-    horizontals = _distinct_lines(lines[is_horizontal], True, shape)
-    verticals = _distinct_lines(lines[is_vertical], False, shape)
+    # Split lines into two families relative to the strongest line rather than to
+    # the photo's axes, so rotated shots and steep keystoning still work
+    reference = lines[0, 1]
+    gaps = np.array([_orientation_gap(theta, reference) for theta in lines[:, 1]])
+    family_a = _line_family(lines[gaps < np.pi / 4], reference, shape)
+    family_b = _line_family(lines[gaps >= np.pi / 4], reference + np.pi / 2, shape)
 
     # Thicken edges slightly so sampling along a side tolerates 1-2 px of error
     support_map = cv2.dilate(edges, np.ones((3, 3), np.uint8))
-    margin = 0.05 * max(shape)
+    margin = 0.25 * max(shape)  # Corners may sit a little outside the photo
+
+    # Split the photo into bright and dark pixels (Otsu picks the threshold), so a
+    # candidate that takes in a strip of dark bezel or background can be rejected
+    _, bright_mask = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
     best_corners, best_score = None, 0.0
-    for i, top in enumerate(horizontals):
-        for bottom in horizontals[i + 1:]:
-            for j, left in enumerate(verticals):
-                for right in verticals[j + 1:]:
-                    corners = [_intersect(top, left), _intersect(top, right),
-                               _intersect(bottom, right), _intersect(bottom, left)]
+    for i, side_1 in enumerate(family_a):
+        for side_3 in family_a[i + 1:]:
+            for j, side_2 in enumerate(family_b):
+                for side_4 in family_b[j + 1:]:
+                    corners = [_intersect(side_1, side_2), _intersect(side_2, side_3),
+                               _intersect(side_3, side_4), _intersect(side_4, side_1)]
                     if any(corner is None for corner in corners):
                         continue
                     corners = np.array(corners, dtype=np.float32)
 
-                    # Reject quads that leave the frame, are small, or aren't convex
+                    # Reject quads that stray far from the photo, are small, or aren't convex
                     if (corners[:, 0].min() < -margin or corners[:, 0].max() > width + margin
                             or corners[:, 1].min() < -margin or corners[:, 1].max() > height + margin):
                         continue
@@ -144,10 +200,23 @@ def _find_hough_corners(edges: np.ndarray) -> Optional[np.ndarray]:
                     if area < 0.10 * image_area or not cv2.isContourConvex(corners):
                         continue
 
-                    # Every side must be backed by real edge pixels, not just a stray line
-                    supports = [_side_support(support_map, corners[k], corners[(k + 1) % 4])
-                                for k in range(4)]
-                    if min(supports) < _MIN_SIDE_SUPPORT:
+                    # Every visible side must be backed by real edge pixels...
+                    sides = [(corners[k], corners[(k + 1) % 4]) for k in range(4)]
+                    supports = [_side_support(support_map, *side) for side in sides]
+                    if any(s is None or s < _MIN_SIDE_SUPPORT for s in supports):
+                        continue
+
+                    # ...and have the bright screen on its inner side
+                    centroid = corners.mean(axis=0)
+                    bright = [_side_bright_inside(gray, *side, centroid) for side in sides]
+                    if any(b is not None and b < _MIN_BRIGHT_INSIDE for b in bright):
+                        continue
+
+                    # ...and the whole interior must be bright screen, which also covers
+                    # sides along the photo's edge, where there is no "outside" to compare
+                    interior = np.zeros(shape, np.uint8)
+                    cv2.fillConvexPoly(interior, corners.round().astype(np.int32), 1)
+                    if bright_mask[interior == 1].mean() < _MIN_BRIGHT_AREA:
                         continue
 
                     # Squaring support stops a bigger but poorly-backed quad
@@ -161,10 +230,7 @@ def _find_hough_corners(edges: np.ndarray) -> Optional[np.ndarray]:
 
 # --- Method selection ----------------------------------------------------------
 
-METHODS = {
-    "contour": _find_contour_corners,  # Method 1: edge + contour detection
-    "hough": _find_hough_corners,      # Method 2: Hough line transform
-}
+METHODS = ("contour", "hough")  # Method 1: edge + contour detection, Method 2: Hough line transform
 
 
 def find_screen_corners(image: np.ndarray, method: str = "contour") -> Optional[np.ndarray]:
@@ -173,20 +239,32 @@ def find_screen_corners(image: np.ndarray, method: str = "contour") -> Optional[
         raise ValueError(f"Unknown perspective method {method!r}; choose from {list(METHODS)}")
     if image is None or image.size == 0:
         return None
-    return METHODS[method](_edge_map(image))
+    if method == "contour":
+        return _find_contour_corners(_edge_map(image))
+    # Hough votes on thin, unclosed Canny edges: the closing step that helps contours
+    # join up thickens edges into bands, which smears the votes for each border
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    return _find_hough_corners(cv2.Canny(blurred, 50, 150), blurred)
+
+
+# The display images are 1920x1200 (see generate_screenshot.py). Foreshortening
+# makes the far side of a skewed screen look short, so measuring the quad's sides
+# squashes the output; warping to the screen's true shape keeps text proportions.
+SCREEN_ASPECT_RATIO = 1920 / 1200
 
 
 def _warp_from_corners(image: np.ndarray, corners: np.ndarray) -> np.ndarray:
-    """Rectify ``image`` so the detected quadrilateral becomes a rectangle."""
+    """Rectify ``image`` so the detected quadrilateral becomes a 16:10 rectangle."""
     top_left, top_right, bottom_right, bottom_left = _order_corners(corners)
+    # Size the output from whichever side is least foreshortened
     width = int(round(max(
         np.linalg.norm(bottom_right - bottom_left),
         np.linalg.norm(top_right - top_left),
+        np.linalg.norm(top_right - bottom_right) * SCREEN_ASPECT_RATIO,
+        np.linalg.norm(top_left - bottom_left) * SCREEN_ASPECT_RATIO,
     )))
-    height = int(round(max(
-        np.linalg.norm(top_right - bottom_right),
-        np.linalg.norm(top_left - bottom_left),
-    )))
+    height = int(round(width / SCREEN_ASPECT_RATIO))
     if width < 2 or height < 2:
         return image.copy()
     destination = np.array(
