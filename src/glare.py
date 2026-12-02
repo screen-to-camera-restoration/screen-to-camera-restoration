@@ -1,6 +1,7 @@
 # Implement 2 glare mitigation methods
 import cv2
 import numpy as np
+import segmentation_models_pytorch as smp
 
 def homomorphic_filtering(image_grayscale, gamma_low=0.5, gamma_high=1.5, cutoff=30, sharpness=1.0):
     """
@@ -33,6 +34,10 @@ def homomorphic_filtering(image_grayscale, gamma_low=0.5, gamma_high=1.5, cutoff
     result = cv2.normalize(result, None, 0, 255, cv2.NORM_MINMAX)
     return result.astype(np.uint8)
 
+def unet():
+    return result.astype(np.uint8)
+
+
 def remove_glare(image, method="homomorphic"):
     """
     Used as the main function called by main to choose between methods of removing glare
@@ -56,6 +61,14 @@ def remove_glare(image, method="homomorphic"):
         return homomorphic_filtering(image, GAMMA_LOW, GAMMA_HIGH, CUTOFF, SHARPNESS)
 
     elif method == "unet":
+
+        # Define unet model, use resnet18 since compact
+        unet_model = smp.Unet(
+            encoder_name="resnet18",
+            encoder_weights="imagenet",
+            classes=2
+        )
+
         raise ValueError(f"UNet Not Yet Implemented")
 
     else:
