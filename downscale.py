@@ -11,7 +11,7 @@ FOLDER_PAIRS = [(SOURCE_DIR / artifact, OUTPUT_DIR / artifact) for artifact in A
 # 2. SET DOWNSCALE FACTOR
 # 4 = 1/4 width and 1/4 height (e.g., 4000x3000 -> 1000x750)
 # Change to 2 if you want 1/4 total pixel area (1/2 width and 1/2 height)
-SCALE_FACTOR = 4
+SCALE_FACTOR = 2
 JPEG_QUALITY = 85
 
 VALID_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff"}
