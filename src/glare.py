@@ -66,7 +66,7 @@ def unet_glare_removal(image_grayscale):
     x = torch.from_numpy(resized_image).float()[None, None] / 255 # Scale image to 0-1 similar to training for stability
 
     with torch.no_grad(): # Dont need gradient tracking for evaluation
-        y = (x + model(x)).clamp(0, 1) # Apply a forward pass to the image, clip output between 0 and 1 
+        y = (x - torch.relu(model(x))).clamp(0, 1) 
 
     return (y[0, 0].numpy() * 255).astype(np.uint8)
 
