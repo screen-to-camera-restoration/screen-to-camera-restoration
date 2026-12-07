@@ -44,7 +44,7 @@ if __name__ == "__main__":
         clean_tensor = torch.tensor(np.stack(clean_crops), dtype=torch.float32)[:, None].to(device) / 255
 
         # Forward pass and calculate L1 loss 
-        loss = torch.nn.functional.l1_loss(glare_tensor + model(glare_tensor), clean_tensor)
+        loss = torch.nn.functional.l1_loss(glare_tensor - torch.relu(model(glare_tensor)), clean_tensor)        
         
         # Backward pass
         optimizer.zero_grad()
