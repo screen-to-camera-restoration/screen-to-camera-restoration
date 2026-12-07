@@ -2,12 +2,14 @@
 import random
 import argparse
 import csv
-from src.ocr import character_set
+import sys
 from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
 
 # Get the local pathes where the project and other relevant files are saved
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent # Project root (this file lives in extra_src/)
+sys.path.insert(0, str(ROOT)) # So "src" can be imported when run from extra_src/
+from src.ocr import character_set
 TEXT_DIR = ROOT / "data" / "ground_truth_text"
 IMAGE_DIR = ROOT / "data" / "display_images"
 FONT_DIR = ROOT / "fonts"

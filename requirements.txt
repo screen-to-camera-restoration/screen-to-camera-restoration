@@ -8,3 +8,5 @@ numpy
 pillow
 pytesseract
 jiwer
+torch
+segmentation-models-pytorch

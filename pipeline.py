@@ -52,7 +52,7 @@ if __name__ == "__main__":
 
         # Choose the method
         if args.artifact == "moire":
-            output_image = remove_moire(image)
+            output_image = remove_moire(image, **method_kwargs) # Defaults to bilateral
         elif args.artifact == "glare":
             output_image = remove_glare(image, **method_kwargs) # Defaults to homomorphic
         elif args.artifact == "perspective":
@@ -60,9 +60,9 @@ if __name__ == "__main__":
         elif args.artifact == "all":
 
             # Run full pipeline -> Correct image -> remove moire -> remove glare
-            output_image = correct_perspective(image)
-            output_image = remove_moire(output_image, method="bilateral") # Highest performing moire removal
-            output_image = remove_glare(output_image, method="homomorphic") # Highest performing glare removal
+            output_image = correct_perspective(image, method="contour") # Choose "contour" or "hough"
+            output_image = remove_moire(output_image, method="bilateral") # Choose "bilateral" or "fft"
+            output_image = remove_glare(output_image, method="homomorphic") # Choose "homomorphic" or "unet"
 
         else:
             raise ValueError("Artifact not available") # Print this message if the artifact isnt on the list and raise error

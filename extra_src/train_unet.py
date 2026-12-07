@@ -1,14 +1,18 @@
 # Trains the U-Net CNN on clean head-on screen photos with synthetic glare added
 import cv2
 import numpy as np
+import sys
 import torch
 from pathlib import Path
 
+# Project root (this file lives in extra_src/); added to the path so "src" and "extra_src" can be imported
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
 from src.glare import create_unet
-from src.synthetic_glare import create_glare
+from extra_src.synthetic_glare import create_glare
 
 # Find the clean photo path
-ROOT = Path(__file__).resolve().parent
 CLEAN_DIR = ROOT / "data" / "clean_images"
 
 # Runs when this script is called directly

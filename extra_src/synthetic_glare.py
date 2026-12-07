@@ -34,7 +34,9 @@ def create_glare(clean_image, rng):
 
 # Save an example image of glare for presentation purposes
 if __name__ == "__main__":
+    from pathlib import Path
+    ROOT = Path(__file__).resolve().parent.parent # Project root (this file lives in extra_src/)
     image_num = 30
-    clean_image = cv2.imread("data/clean_images/{image_num:04d}.jpg", cv2.IMREAD_GRAYSCALE) # Any clean photo
+    clean_image = cv2.imread(str(ROOT / "data" / "clean_images" / f"{image_num:04d}.jpg"), cv2.IMREAD_GRAYSCALE) # Any clean photo
     glare_image = create_glare(clean_image, np.random.default_rng())
-    cv2.imwrite(f"results/glare_example_{image_num:04d}.png", glare_image)
+    cv2.imwrite(str(ROOT / "results" / f"glare_example_{image_num:04d}.png"), glare_image)
