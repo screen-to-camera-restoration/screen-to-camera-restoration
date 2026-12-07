@@ -3,6 +3,9 @@
 #   Mac:        brew install tesseract
 #   Windows:    https://github.com/UB-Mannheim/tesseract/wiki
 
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+
 opencv-python
 numpy
 pillow

@@ -4,7 +4,7 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parent.parent # Project root (this file lives in extra_src/)
 SOURCE_DIR = ROOT / "data" / "degraded_images"
 OUTPUT_DIR = ROOT / "data" / "degraded_images_small"
-ARTIFACTS = ["glare", "moire", "perspective", "all"]
+ARTIFACTS = ["moire", "perspective", "all"] # Dont downscale for glare, already done in glare.py
 
 FOLDER_PAIRS = [(SOURCE_DIR / artifact, OUTPUT_DIR / artifact) for artifact in ARTIFACTS]
 
