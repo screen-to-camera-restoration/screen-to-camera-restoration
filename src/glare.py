@@ -3,6 +3,7 @@ import cv2
 import numpy as np
 import segmentation_models_pytorch as smp
 import torch
+from pathlib import Path
 
 def homomorphic_filtering(image_grayscale, gamma_low=0.5, gamma_high=1.5, cutoff=30, sharpness=1.0):
     """
@@ -88,6 +89,9 @@ def remove_glare(image, method="homomorphic"):
     if image.ndim == 3:
         image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)  
 
+    # Resize every screen to 1024 x 640 so both methods work at the same scale 
+    image = cv2.resize(image, (1024, 640), interpolation=cv2.INTER_AREA)     
+
     # Choose from list of methods
     if method == "homomorphic":
         return homomorphic_filtering(image, GAMMA_LOW, GAMMA_HIGH, CUTOFF, SHARPNESS)
@@ -98,5 +102,20 @@ def remove_glare(image, method="homomorphic"):
     else:
         raise ValueError(f"Invalid Method")
 
+# Runs when this script is called directly
+if __name__ == "__main__":
+
+    # Find the original and preprocessed glare photo folders
+    ROOT = Path(__file__).resolve().parent.parent # glare.py is in src/, so go up twice
+    ORIGINAL_DIR = ROOT / "data" / "degraded_images" / "glare"
+    PREPARED_DIR = ROOT / "data" / "degraded_images_small" / "glare"
+    PREPARED_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Resize each glare photo to 1024 x 640 and remove the screen pixel grid
+    for photo_path in sorted(ORIGINAL_DIR.glob("*.jpg")):
+        photo = cv2.imread(str(photo_path))
+        photo = cv2.resize(photo, (1024, 640), interpolation=cv2.INTER_AREA)
+        cv2.imwrite(str(PREPARED_DIR / photo_path.name), photo, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    print("Glare photos prepared")
 
 

@@ -11,7 +11,8 @@ character_set = string.ascii_uppercase + string.ascii_lowercase + string.digits
 tesseract_config_options = (
     "--psm 11 "              # Assumes image is scattered sparse text
     "-c load_system_dawg=0 " # Disable larger dictionary to avoid ocr inferencing
-    "-c load_freq_dawg=0"    # Disable smaller dictionary to avoid ocr inferencing
+    "-c load_freq_dawg=0 "   # Disable smaller dictionary to avoid ocr inferencing
+    f"-c tessedit_char_whitelist={character_set}" # Block punctuation hallucinations from residual noise
 )
 
 def read_text(image):

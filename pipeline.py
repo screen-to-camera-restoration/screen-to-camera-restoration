@@ -2,8 +2,10 @@
 import argparse
 import cv2
 from pathlib import Path
-
+from src.glare import remove_glare
+from src.moire import remove_moire
 from src.ocr import read_text, accuracy_rate
+from src.perspective import correct_perspective
 
 # Find photo and text directory path
 ROOT = Path(__file__).resolve().parent
@@ -19,7 +21,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--artifact",
         required=True,
-        choices=["moire", "glare", "perspective"],
+        choices=["moire", "glare", "perspective", "all"],
         help="artifact-removal method to evaluate",
     )
     parser.add_argument(
@@ -50,14 +52,18 @@ if __name__ == "__main__":
 
         # Choose the method
         if args.artifact == "moire":
-            from src.moire import remove_moire
             output_image = remove_moire(image)
         elif args.artifact == "glare":
-            from src.glare import remove_glare
             output_image = remove_glare(image, **method_kwargs) # Defaults to homomorphic
         elif args.artifact == "perspective":
-            from src.perspective import correct_perspective
             output_image = correct_perspective(image, **method_kwargs) # Defaults to contour
+        elif args.artifact == "all":
+
+            # Run full pipeline -> Correct image -> remove moire -> remove glare
+            output_image = correct_perspective(image)
+            output_image = remove_moire(output_image, method="bilateral") # Highest performing moire removal
+            output_image = remove_glare(output_image, method="homomorphic") # Highest performing glare removal
+
         else:
             raise ValueError("Artifact not available") # Print this message if the artifact isnt on the list and raise error
 
