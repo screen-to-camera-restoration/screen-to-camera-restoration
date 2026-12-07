@@ -14,7 +14,7 @@ FONT_DIR = ROOT / "fonts"
 
 SCREEN_WIDTH, SCREEN_HEIGHT = 1920, 1200 # My monitor resolution, I should be the one to generate the text strings so the images are consistent across the screen
 MARGIN = 80     # The margin to make sure text isnt touching the edge of the screen, can be adjusted
-FONT_SIZES = [12, 24, 36, 48, 72, 96]
+FONT_SIZES = [48, 96, 144, 192, 288, 384]
 
 # Use Liberation fonts which are similar to standard ones due to licensing purposes
 FONTS = [
@@ -61,6 +61,15 @@ def generate_screenshot(rng, sample_number, min_string_length, max_string_length
     # Generate Screenshot
     font_type = rng.choice(FONTS)
     font_size = rng.choice(FONT_SIZES)
+
+    # Long strings at large sizes can be wider than the screen, so re-pick from the sizes that fit.
+    # Only re-rolls when the first pick doesn't fit, so earlier samples generated with this seed stay the same.
+    def fits(size):
+        left, top, right, bottom = ImageFont.truetype(font_type, size).getbbox(ground_truth_txt, anchor="lt")
+        return right - left <= SCREEN_WIDTH - 2 * MARGIN and bottom - top <= SCREEN_HEIGHT - 2 * MARGIN
+    if not fits(font_size):
+        font_size = rng.choice([size for size in FONT_SIZES if fits(size)])
+
     font = ImageFont.truetype(font_type, font_size) # Randomly pick font/font size and load it into font
     image = Image.new("L", (SCREEN_WIDTH, SCREEN_HEIGHT), "white") # Create blank white screen, L = grayscale
     draw = ImageDraw.Draw(image) # Creating drawing tool

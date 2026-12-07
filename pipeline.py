@@ -3,7 +3,6 @@ import argparse
 import cv2
 from pathlib import Path
 
-from downscale import downscale_folders
 from src.ocr import read_text, accuracy_rate
 
 # Find photo and text directory path
@@ -23,14 +22,20 @@ if __name__ == "__main__":
         choices=["moire", "glare", "perspective"],
         help="artifact-removal method to evaluate",
     )
+    parser.add_argument(
+        "--method",
+        default=None,
+        help="which implementation to use for the artifact (perspective: contour or hough; "
+             "glare: homomorphic or unet). Omit to use the artifact's default",
+    )
     args = parser.parse_args()
 
-    # Create the output folder
+    # Create the output folder (one subfolder per method so results can be compared)
     output_dir = RESULTS_DIR / args.artifact
+    if args.method:
+        output_dir = output_dir / args.method
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    # Compress the images in degraded_images to degraded_images_small
-    downscale_folders()
+    method_kwargs = {"method": args.method} if args.method else {}
 
     # Holds the accuracies per photo of unprocessed/post-processed images
     raw_scores = []
@@ -49,26 +54,27 @@ if __name__ == "__main__":
             output_image = remove_moire(image)
         elif args.artifact == "glare":
             from src.glare import remove_glare
-            output_image = remove_glare(image) # Defaults to homomorphic
+            output_image = remove_glare(image, **method_kwargs) # Defaults to homomorphic
         elif args.artifact == "perspective":
             from src.perspective import correct_perspective
-            output_image = correct_perspective(image)
+            output_image = correct_perspective(image, **method_kwargs) # Defaults to contour
         else:
             raise ValueError("Artifact not available") # Print this message if the artifact isnt on the list and raise error
 
         # Save the post-processed image
         cv2.imwrite(str(output_dir / f"{photo_path.stem}.png"), output_image)  
 
-        # Calculate our accuracy per photo
-        raw_scores.append(accuracy_rate(ground_truth_text, read_text(image)))
-        corrected_scores.append(accuracy_rate(ground_truth_text, read_text(output_image)))
+        # Calculate our accuracy per photo (run OCR once per image, it's the slow step)
+        raw_text, corrected_text = read_text(image), read_text(output_image)
+        raw_scores.append(accuracy_rate(ground_truth_text, raw_text))
+        corrected_scores.append(accuracy_rate(ground_truth_text, corrected_text))
 
         print(f"Image ID: {image_id}")
         print(f"   Grouth Truth:           {ground_truth_text}")
-        print(f"   Unprocessed Img:        {read_text(image)}")
-        print(f"   Postprocessed Img:      {read_text(output_image)}")
-        print(f"   Unprocessed Acc.:       {accuracy_rate(ground_truth_text, read_text(image)):.2f}")
-        print(f"   Postprocessed Acc.:     {accuracy_rate(ground_truth_text, read_text(output_image)):.2f}")
+        print(f"   Unprocessed Img:        {raw_text}")
+        print(f"   Postprocessed Img:      {corrected_text}")
+        print(f"   Unprocessed Acc.:       {raw_scores[-1]:.2f}")
+        print(f"   Postprocessed Acc.:     {corrected_scores[-1]:.2f}")
 
 
     if not raw_scores:
@@ -79,6 +85,6 @@ if __name__ == "__main__":
 
     # Calculate the average accuracies on the raw/corrected photos and output to third decimal
     number_photos = len(raw_scores)
-    print(f"{args.artifact} on {number_photos} Photos")
+    print(f"{args.artifact} ({args.method or 'default method'}) on {number_photos} Photos")
     print(f"  Acc. without correction: {sum(raw_scores)/number_photos:.3f}") 
     print(f"  Acc. with correction: {sum(corrected_scores)/number_photos:.3f}")

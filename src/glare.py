@@ -2,6 +2,7 @@
 import cv2
 import numpy as np
 import segmentation_models_pytorch as smp
+import torch
 
 def homomorphic_filtering(image_grayscale, gamma_low=0.5, gamma_high=1.5, cutoff=30, sharpness=1.0):
     """
@@ -34,9 +35,40 @@ def homomorphic_filtering(image_grayscale, gamma_low=0.5, gamma_high=1.5, cutoff
     result = cv2.normalize(result, None, 0, 255, cv2.NORM_MINMAX)
     return result.astype(np.uint8)
 
-def unet():
-    return result.astype(np.uint8)
+def create_unet(already_trained=False): # If the model is already trained skip imagenet weights
+    """
+    Create the UNet model
+    """
 
+    # Define unet model, use resnet18 since compact
+    unet_model = smp.Unet(
+        encoder_name="resnet18",
+        encoder_weights=None if already_trained else "imagenet", # dont download pretrained weights if we are evaluating the model
+        in_channels=1,  # Grayscale input
+        classes=1   # Only 1 class to identify (glare)
+    ) 
+
+    return unet_model
+
+def unet_glare_removal(image_grayscale):
+    """
+    Helper function to remove glare from the grayscaled image
+    """
+
+    model = create_unet(already_trained=True)
+    model.load_state_dict(torch.load("models/glare_unet.pt", map_location="cpu")) # Load presaved model weights
+    model.eval() # Put the model in evaluation mode
+    
+    # Resize the image to 1024 x 640
+    resized_image = cv2.resize(image_grayscale, (1024, 640), interpolation=cv2.INTER_AREA)
+
+    # Conver to numpy array for model efficiency, 
+    x = torch.from_numpy(resized_image).float()[None, None] / 255 # Scale image to 0-1 similar to training for stability
+
+    with torch.no_grad(): # Dont need gradient tracking for evaluation
+        y = (x + model(x)).clamp(0, 1) # Apply a forward pass to the image, clip output between 0 and 1 
+
+    return (y[0, 0].numpy() * 255).astype(np.uint8)
 
 def remove_glare(image, method="homomorphic"):
     """
@@ -61,15 +93,7 @@ def remove_glare(image, method="homomorphic"):
         return homomorphic_filtering(image, GAMMA_LOW, GAMMA_HIGH, CUTOFF, SHARPNESS)
 
     elif method == "unet":
-
-        # Define unet model, use resnet18 since compact
-        unet_model = smp.Unet(
-            encoder_name="resnet18",
-            encoder_weights="imagenet",
-            classes=2
-        )
-
-        raise ValueError(f"UNet Not Yet Implemented")
+        return unet_glare_removal(image)
 
     else:
         raise ValueError(f"Invalid Method")
