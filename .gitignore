@@ -226,4 +226,5 @@ data/**
 !data/display_images/*.png
 !data/ground_truth_text/*.txt 
 !data/strings.csv
-!data/degraded_images/**/*.jpg                   
+!data/degraded_images/**/*.jpg
+!data/degraded_images_small/**/*.jpg                                      

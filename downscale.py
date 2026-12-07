@@ -4,7 +4,7 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parent
 SOURCE_DIR = ROOT / "data" / "degraded_images"
 OUTPUT_DIR = ROOT / "data" / "degraded_images_small"
-ARTIFACTS = ["moire", "perspective"]
+ARTIFACTS = ["glare", "moire", "perspective", "all"]
 
 FOLDER_PAIRS = [(SOURCE_DIR / artifact, OUTPUT_DIR / artifact) for artifact in ARTIFACTS]
 
