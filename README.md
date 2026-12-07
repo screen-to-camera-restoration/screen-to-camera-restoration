@@ -1,5 +1,5 @@
 # Screen-to-camera-restoration
-Objective:
+> Objective:
 
 The objective of this project is to remove moiré patterns, glare, and perspective skew artifacts from images of digital screens to improve OCR text readability. 
 
@@ -10,14 +10,15 @@ The objective of this project is to remove moiré patterns, glare, and perspecti
 python3 generate_screenshot.py --count X
 ```
 
-### 2. Compress photos in degraded_images folder (Optional):
-```bash
-python3 downscale.py
-```
-
-### 3. Run Artifact Removal and Output Accuracy:
+### 2. Run Artifact Removal and Output Accuracy:
 ```bash
 python3 pipeline.py --artifact X (moire, glare, or perspective)
+```
+
+Optionally choose which implementation to run with `--method`. Results are saved to `results/<artifact>/<method>/` so methods can be compared:
+```bash
+python3 pipeline.py --artifact perspective --method contour   # Method 1: edge + contour detection (default)
+python3 pipeline.py --artifact perspective --method hough     # Method 2: Hough line transform
 ```
 
 ## File Structure
@@ -35,5 +36,4 @@ python3 pipeline.py --artifact X (moire, glare, or perspective)
 | `src/glare.py` | Reduces glare |
 | `src/ocr.py` | Reads text and scores accuracy |
 | `generate_screenshot.py` | Creates screenshot of random strings |
-| `downscale.py` | Compress images to in degraded_images folder to degraded_images_small folder |
 | `pipeline.py` | Runs the full pipeline |
